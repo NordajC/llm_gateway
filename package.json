@@ -1,0 +1,46 @@
+{
+  "name": "llm-gateway",
+  "version": "1.0.0",
+  "description": "High-performance API Gateway with Semantic Caching and Circuit Breakers",
+  "main": "dist/app.js",
+  "scripts": {
+    "dev": "nodemon --exec ts-node src/app.ts",
+    "build": "tsc",
+    "start": "node dist/app.js",
+    "lint": "eslint src/**/*.ts",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down"
+  },
+  "keywords": [
+    "llm",
+    "gateway",
+    "semantic-cache",
+    "redis",
+    "fastify"
+  ],
+  "author": "Jordan Chong",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.70.0",
+    "@fastify/cors": "^11.1.0",
+    "@openrouter/sdk": "^0.2.9",
+    "@xenova/transformers": "^2.17.2",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.2",
+    "ioredis": "^5.8.2",
+    "openai": "^6.9.1",
+    "opossum": "^9.0.0",
+    "pino": "^10.1.0",
+    "redis": "^5.9.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/opossum": "^8.1.9",
+    "nodemon": "^3.1.11",
+    "pino-pretty": "^13.1.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

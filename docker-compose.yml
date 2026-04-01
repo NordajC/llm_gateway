@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  # The Core API Gateway
+  gateway:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - REDIS_URL=redis://redis-stack:6379
+      - NODE_ENV=development
+    depends_on:
+      - redis-stack
+    # Mount source code for hot-reloading during dev
+    volumes:
+      - ./src:/app/src
+
+  # Redis Stack (Includes RediSearch & RedisJSON)
+  redis-stack:
+    image: redis/redis-stack:latest
+    ports:
+      - "6379:6379"
+      - "8001:8001" # RedisInsight UI (Visualizer)
+    volumes:
+      - redis-data:/data
+
+  # Mock Server (To simulate OpenAI outages without paying $$)
+  # We will build this simple script later in Phase 3
+  mock-llm:
+    image: node:20-alpine
+    working_dir: /app
+    command: "node mock-server.js"
+    volumes:
+      - ./scripts/mock-server.js:/app/mock-server.js
+    ports:
+      - "4000:4000"
+
+volumes:
+  redis-data:

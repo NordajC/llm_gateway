@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    /* Base Options */
+    "target": "ES2020", /* Node 14+ compatible */
+    "module": "commonjs", /* Standard Node.js module system */
+    "rootDir": "./src", /* Where your .ts files live */
+    "outDir": "./dist", /* Where .js files go after build */
+    /* Strictness (The "Senior" Settings) */
+    "strict": true, /* Enable all strict type-checking options */
+    "noImplicitAny": true, /* Error on implied 'any' types */
+    "strictNullChecks": true, /* Don't allow null where it's not expected */
+    "forceConsistentCasingInFileNames": true, /* Prevent OS-specific import bugs */
+    /* Module Resolution */
+    "esModuleInterop": true, /* Allow default imports from CommonJS modules */
+    "skipLibCheck": true, /* Skip type checking of node_modules */
+    "resolveJsonModule": true /* Allow importing .json files */
+  },
+  "include": [
+    "src/**/*",
+    "test/test-redis-search.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/*.test.ts"
+  ]
+}
