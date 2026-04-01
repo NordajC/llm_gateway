@@ -11,7 +11,7 @@ API Gateway designed for Large Language Model (LLM) applications. It features se
 -   **Multi-Provider Support**: Integrated with OpenRouter to access a wide range of LLM models.
 -   **Resilience**: Includes circuit breaker patterns (via `opossum`) to handle upstream failures gracefully.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 -   **Runtime**: Node.js & TypeScript
 -   **Framework**: Fastify
@@ -19,13 +19,13 @@ API Gateway designed for Large Language Model (LLM) applications. It features se
 -   **LLM Integration**: OpenRouter SDK, OpenAI SDK
 -   **Embeddings**: Local embedding generation (via `@xenova/transformers`) running in worker threads.
 
-## 📋 Prerequisites
+## Prerequisites
 
 -   **Node.js** (v18 or higher recommended)
 -   **Docker** & **Docker Compose** (for running Redis Stack)
 -   **OpenRouter API Key**
 
-## 📦 Installation
+## Installation
 
 1.  **Clone the repository:**
     ```bash
@@ -46,7 +46,7 @@ API Gateway designed for Large Language Model (LLM) applications. It features se
     OPENROUTER_API_KEY=your_openrouter_api_key_here
     ```
 
-## 🏃‍♂️ Running the Application
+## Running the Application
 
 ### 1. Start Redis Stack
 The application requires Redis Stack for vector search capabilities. Use the provided Docker Compose file:
@@ -110,7 +110,7 @@ async function main() {
 main();
 ```
 
-## 🏗️ Architecture Highlights
+## Architecture
 
 ### Semantic Caching Flow
 1.  **Request**: User sends a chat completion request.
@@ -120,10 +120,4 @@ main();
 5.  **Miss**: If no match is found, the request is forwarded to OpenRouter.
 6.  **Cache**: The new response is saved to Redis with its vector for future queries.
 
-## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## 📄 License
-
-[ISC](LICENSE)
