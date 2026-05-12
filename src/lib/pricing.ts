@@ -26,13 +26,10 @@ const priceMap: Record<string, ModelPrice> = {
     }
 }
 
-export function calculateCosts(model: string, inputTokens: number, outputTokens: number) : number{
-    
-    
-    const inputCost = priceMap[model].input;
-    const outputCost = priceMap[model].output;
+export function calculateCosts(model: string, inputTokens: number, outputTokens: number): number {
+    const prices = priceMap[model];
+    if (!prices) return 0;
 
-    const cost = ((inputTokens * inputCost)/1000000) + ((outputTokens * outputCost)/1000000)
-    return cost
+    return ((inputTokens * prices.input) + (outputTokens * prices.output)) / 1_000_000;
 }
 

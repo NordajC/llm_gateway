@@ -5,30 +5,22 @@ import { openRouterAdapter } from "../adapters/openrouter";
 import { findSimilar, saveToCache } from "../lib/cache"
 import { LLMProvider } from "../adapters/base";
 import { ChatCompletionRequest, ChatCompletionResponse, TokenUsage } from "../types";
-import { recordMetric } from "../lib/metrics";
+import { recordCacheHit, recordMetric } from "../lib/metrics";
+import { chatSchema } from "../schema/chat";
 
 
 export default async function chatController(fastify: FastifyInstance) {
 
-    fastify.post('/v1/chat/completions', async (request, reply) => {
+    fastify.post('/v1/chat/completions', { schema: chatSchema }, async (request, reply) => {
         const body = request.body as ChatCompletionRequest;
         const messages = body.messages;
         const shouldStream = body.stream === true;
 
         try {
-            // Validation (Fail fast if messages is missing or empty)
-            if (!messages || !Array.isArray(messages) || messages.length === 0) {
-                return reply.status(400).send({ error: "Messages array is required" });
-            }
 
             //Get the last message's content
             const lastMessage = messages[messages.length - 1]; // Grab the last one
             const rawText = lastMessage.content as string;
-
-            // check if it's missing OR if it's not actually a string
-            if (!rawText || typeof rawText !== 'string') {
-                return reply.status(400).send({ error: "The last message must contain a valid 'content' string" });
-            }
 
             // Normalize the text (Lowercase + Trim) per the Spec
             const normalizedText = rawText.toLowerCase().trim();
@@ -53,8 +45,9 @@ export default async function chatController(fastify: FastifyInstance) {
                         }
                     ]
                 };
-                //recoring the token usage statistics - fire and forget
-                recordMetric(res.usage)
+                //recodring the token usage statistics - fire and forget
+                recordCacheHit(res.usage);
+                
 
                 return reply.status(200).send(formattedResponse)
             }
@@ -79,8 +72,7 @@ export default async function chatController(fastify: FastifyInstance) {
 
                     const responseText = completion.choices[0].message.content; // Extract the text
 
-                    // We don't await this because we don't want to slow down the user's response
-                    saveToCache(normalizedText, vector, responseText, completion.model, 604800);
+                    saveToCache(normalizedText, vector, responseText, completion.model, 604800, completion.usage);
 
                     if (completion.usage) {
                         recordMetric(completion.usage);
@@ -89,7 +81,7 @@ export default async function chatController(fastify: FastifyInstance) {
                     return reply.send(completion);
 
                 } catch (error) {
-                    return reply.status(500).send(error)
+                    throw error;
                 }
             } else {
                 reply.raw.writeHead(200, {
@@ -134,7 +126,7 @@ export default async function chatController(fastify: FastifyInstance) {
                 reply.raw.end();
 
                 if (model !== 'unknown' && model !== undefined) {
-                    saveToCache(normalizedText, vector, fullResponse, model, 604800);
+                    saveToCache(normalizedText, vector, fullResponse, model, 604800, finalUsage ?? undefined);
                 }
 
                 if (finalUsage) {
@@ -143,25 +135,22 @@ export default async function chatController(fastify: FastifyInstance) {
             }
         } catch (error) {
             request.log.error(`❌ Controller Error: ${error}`);
-            return reply.status(500).send({ error: "testing" })
+            return reply.status(500).send({ error: "Internal server error" })
         }
     });
 }
 
-// Add this to the bottom of src/controllers/chat.ts
 
 async function getCompletion(providers: LLMProvider[], params: ChatCompletionRequest): Promise<ChatCompletionResponse | AsyncIterable<ChatCompletionResponse>> {
     for (const provider of providers) {
         try {
             const completion = await provider.complete(params);
-            // Success! Return immediately
             return completion;
         } catch (error) {
-            // Failure! Log and continue to the next provider
             console.warn(`⚠️ Provider failed:`, error);
         }
     }
 
-    // If we get here, every single provider in the loop failed.
+    // every single provider in the loop failed
     throw new Error("All providers failed");
 }

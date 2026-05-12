@@ -3,6 +3,7 @@ import { LLMProvider } from "./base";
 import { ChatCompletionRequest, ChatCompletionResponse } from "../types/index"
 import OpenAI from "openai";
 import { createCircuit } from "../lib/circuit";
+import { env } from "../config/env";
 
 type OpenRouterTxParams = OpenAI.Chat.Completions.ChatCompletionCreateParams & {
     usage?: { include: boolean };
@@ -15,7 +16,7 @@ export class OpenRouterAdapter implements LLMProvider {
 
     constructor() {
         this.client = new OpenAI({
-            apiKey: process.env.OPENROUTER_API_KEY,
+            apiKey: env.OPENROUTER_API_KEY,
             baseURL: 'https://openrouter.ai/api/v1',
             timeout: 10000,
         });

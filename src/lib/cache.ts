@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { env } from '../config/env';
+import { TokenUsage } from '../types';
 
 // 1. Create the Redis Client
 // We use 'lazyConnect: true' so we can handle the connection manually
@@ -74,7 +75,7 @@ export async function findSimilar(vector: Array<number>): Promise<any> {
       `*=>[KNN 1 @prompt_vector $BLOB AS score]`,
       'PARAMS', '2',
       'BLOB', blob,
-      'RETURN', '3', 'response_text', 'model', 'score',
+      'RETURN', '7', 'response_text', 'model', 'score', 'input_tokens', 'output_tokens', 'total_tokens', 'cost',
       'DIALECT', '2'
     ) as any[];
 
@@ -95,12 +96,17 @@ export async function findSimilar(vector: Array<number>): Promise<any> {
 
     const score = parseFloat(resultObj.score);
 
-    // Check threshold (0.05 similarity distance)
-    if (score <= 0.15) {
+    if (score <= 1 - env.SIMILARITY_THRESHOLD) {
       return {
         response_text: resultObj.response_text,
         model: resultObj.model,
-        score: score
+        score: score,
+        usage: {
+          input: Number(resultObj.input_tokens) || 0,
+          output: Number(resultObj.output_tokens) || 0,
+          total: Number(resultObj.total_tokens) || 0,
+          cost: Number(resultObj.cost) || 0,
+        }
       };
     } else {
       return null
@@ -113,7 +119,7 @@ export async function findSimilar(vector: Array<number>): Promise<any> {
 }
 
 // save cache to redis
-export async function saveToCache(prompt_text: string, prompt_vector: Array<number>, response_text: string, model: string, ttl_seconds: number): Promise<any> {
+export async function saveToCache(prompt_text: string, prompt_vector: Array<number>, response_text: string, model: string, ttl_seconds: number, usage?: TokenUsage): Promise<any> {
   const id = crypto.randomUUID(); //creates a cache entry id
   const float32 = new Float32Array(prompt_vector); // create var to store prompt vector to a float array to later change types into blob
   const blob = Buffer.from(float32.buffer); // conver the vector to a blob, allowing it to be proccessed by redis
@@ -126,6 +132,10 @@ export async function saveToCache(prompt_text: string, prompt_vector: Array<numb
       prompt_text: prompt_text,
       response_text: response_text,
       model: model,
+      input_tokens: usage?.input || 0,
+      output_tokens: usage?.output || 0,
+      total_tokens: usage?.total || 0,
+      cost: usage?.cost || 0
     });
 
     pipeline.expire(`cache:entry:${id}`, ttl_seconds || 604800);

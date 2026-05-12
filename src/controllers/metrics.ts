@@ -1,8 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { redis } from '../lib/cache';
 import { MetricsParams } from "../types";
-import { DPTForDepthEstimation } from "@xenova/transformers";
-import { regex } from "zod";
 
 export default async function metricsController(fastify: FastifyInstance) {
 
@@ -22,7 +20,7 @@ export default async function metricsController(fastify: FastifyInstance) {
 
             if (Object.entries(data).length === 0) {
                 request.log.warn('Error while fetching usage information.');
-                return reply.status(404);
+                return reply.status(404).send({ error: 'No data for this date' });
             }
 
             //format data object?
@@ -30,12 +28,15 @@ export default async function metricsController(fastify: FastifyInstance) {
 
             request.log.info(`Token Usage information for ${date}:`);
 
+            // Inside GET /v1/chat/metrics/:date
             return reply.status(200).send({
-                request_count: Number(data.request_count),
-                input: Number(data.input_token),
-                output: Number(data.output_token),
-                total: Number(data.total_token_usage),
-                cost: Number(data.cost_usd)
+                request_count: Number(data.request_count || 0),
+                cache_hit_count: Number(data.cache_hit_count || 0), // New
+                input: Number(data.input_token || 0),
+                output: Number(data.output_token || 0),
+                total: Number(data.total_token_usage || 0),
+                cost: Number(data.cost_usd || 0),
+                cost_saved: Number(data.cost_saved_usd || 0) // New
             })
         } catch (e) {
             request.log.error('Error while fetching usage information.')

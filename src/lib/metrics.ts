@@ -14,7 +14,23 @@ export function recordMetric(token: TokenUsage) {
     pipeline.hincrby(key, 'output_token', token.output);
     pipeline.hincrby(key, 'total_token_usage', token.total);
     pipeline.hincrbyfloat(key, 'cost_usd', token.cost);
-    pipeline.exec()
+    pipeline.exec().catch(err => console.error('Metrics write failed:', err))
+}
+
+export function recordCacheHit(usage: TokenUsage) {
+    const date = getDate();
+    const pipeline = redis.pipeline();
+    const key = `metrics:daily:${date}`;
+
+    pipeline.hincrby(key, 'request_count', 1);
+    pipeline.hincrby(key, 'cache_hit_count', 1);
+    
+    //Track tokens served from cache
+    pipeline.hincrby(key, 'cached_input_token', usage.input);
+    pipeline.hincrby(key, 'cached_output_token', usage.output);
+
+    pipeline.hincrbyfloat(key, 'cost_saved_usd', usage.cost); // SAVED cost
+    pipeline.exec().catch(err => console.error('Cache metrics write failed:', err));
 }
 
 function getDate(): string {

@@ -14,6 +14,9 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   
+  // API Keys
+  OPENROUTER_API_KEY: z.string().min(1),
+
   // Caching Config
   SIMILARITY_THRESHOLD: z.string().transform(Number).default(0.95),
 });
