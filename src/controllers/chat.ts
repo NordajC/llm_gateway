@@ -5,9 +5,18 @@ import { openRouterAdapter } from "../adapters/openrouter";
 import { findSimilar, saveToCache } from "../lib/cache"
 import { LLMProvider } from "../adapters/base";
 import { ChatCompletionRequest, ChatCompletionResponse, TokenUsage } from "../types";
-import { recordCacheHit, recordMetric } from "../lib/metrics";
+import { recordCacheHit, recordMetric, recordRequestEvent } from "../lib/metrics";
 import { chatSchema } from "../schema/chat";
 
+type CompletionResult = {
+    completion: ChatCompletionResponse | AsyncIterable<ChatCompletionResponse>;
+    provider: string;
+    failedProviders: string[];
+};
+
+type ProviderError = Error & {
+    failedProviders?: string[];
+};
 
 export default async function chatController(fastify: FastifyInstance) {
 
@@ -15,6 +24,7 @@ export default async function chatController(fastify: FastifyInstance) {
         const body = request.body as ChatCompletionRequest;
         const messages = body.messages;
         const shouldStream = body.stream === true;
+        const startedAt = Date.now();
 
         try {
 
@@ -47,6 +57,18 @@ export default async function chatController(fastify: FastifyInstance) {
                 };
                 //recodring the token usage statistics - fire and forget
                 recordCacheHit(res.usage);
+                recordRequestEvent(createRequestEvent({
+                    requestId: request.id,
+                    body,
+                    startedAt,
+                    status: 'success',
+                    statusCode: 200,
+                    cacheStatus: 'hit',
+                    provider: 'redis-cache',
+                    model: res.model || 'redis-cache',
+                    usage: res.usage,
+                    costSaved: res.usage?.cost || 0,
+                }));
                 
 
                 return reply.status(200).send(formattedResponse)
@@ -56,7 +78,8 @@ export default async function chatController(fastify: FastifyInstance) {
             if (!shouldStream) {
                 try {
                     request.log.info('cache miss')
-                    const completion = await getCompletion([openRouterAdapter, openAIAdapter], { messages, stream: false }) as ChatCompletionResponse;
+                    const result = await getCompletion([openRouterAdapter, openAIAdapter], { messages, stream: false });
+                    const completion = result.completion as ChatCompletionResponse;
 
                     // const completion = {
                     //     model: "mocked-openai-backup",
@@ -77,6 +100,19 @@ export default async function chatController(fastify: FastifyInstance) {
                     if (completion.usage) {
                         recordMetric(completion.usage);
                     }
+                    recordRequestEvent(createRequestEvent({
+                        requestId: request.id,
+                        body,
+                        startedAt,
+                        status: 'success',
+                        statusCode: 200,
+                        cacheStatus: 'miss',
+                        provider: result.provider,
+                        model: completion.model,
+                        usage: completion.usage,
+                        fallbackCount: result.failedProviders.length,
+                        failedProviders: result.failedProviders,
+                    }));
 
                     return reply.send(completion);
 
@@ -90,7 +126,8 @@ export default async function chatController(fastify: FastifyInstance) {
                     'Connection': 'keep-alive'
                 });
 
-                const stream = await getCompletion([openRouterAdapter, openAIAdapter], { messages, stream: true }) as AsyncIterable<ChatCompletionResponse>;
+                const result = await getCompletion([openRouterAdapter, openAIAdapter], { messages, stream: true });
+                const stream = result.completion as AsyncIterable<ChatCompletionResponse>;
 
                 let fullResponse = '';
                 let model = 'unknown';  // Default fallback
@@ -132,25 +169,118 @@ export default async function chatController(fastify: FastifyInstance) {
                 if (finalUsage) {
                     recordMetric(finalUsage);
                 }
+                recordRequestEvent(createRequestEvent({
+                    requestId: request.id,
+                    body,
+                    startedAt,
+                    status: 'success',
+                    statusCode: 200,
+                    cacheStatus: 'miss',
+                    provider: result.provider,
+                    model,
+                    usage: finalUsage ?? undefined,
+                    fallbackCount: result.failedProviders.length,
+                    failedProviders: result.failedProviders,
+                }));
             }
         } catch (error) {
             request.log.error(`❌ Controller Error: ${error}`);
+            const providerError = error as ProviderError;
+            recordRequestEvent(createRequestEvent({
+                requestId: request.id,
+                body,
+                startedAt,
+                status: 'error',
+                statusCode: 500,
+                cacheStatus: 'error',
+                provider: 'none',
+                model: body.model || 'unknown',
+                usage: undefined,
+                fallbackCount: providerError.failedProviders?.length ?? 0,
+                failedProviders: providerError.failedProviders ?? [],
+                error: error instanceof Error ? error.message : 'Internal server error',
+            }));
             return reply.status(500).send({ error: "Internal server error" })
         }
     });
 }
 
 
-async function getCompletion(providers: LLMProvider[], params: ChatCompletionRequest): Promise<ChatCompletionResponse | AsyncIterable<ChatCompletionResponse>> {
+async function getCompletion(providers: LLMProvider[], params: ChatCompletionRequest): Promise<CompletionResult> {
+    const failedProviders: string[] = [];
+
     for (const provider of providers) {
         try {
             const completion = await provider.complete(params);
-            return completion;
+            return {
+                completion,
+                provider: provider.providerName,
+                failedProviders,
+            };
         } catch (error) {
+            failedProviders.push(provider.providerName);
             console.warn(`⚠️ Provider failed:`, error);
         }
     }
 
     // every single provider in the loop failed
-    throw new Error("All providers failed");
+    const error = new Error("All providers failed") as ProviderError;
+    error.failedProviders = failedProviders;
+    throw error;
+}
+
+function createRequestEvent({
+    requestId,
+    body,
+    startedAt,
+    status,
+    statusCode,
+    cacheStatus,
+    provider,
+    model,
+    usage,
+    costSaved = 0,
+    fallbackCount = 0,
+    failedProviders = [],
+    error,
+}: {
+    requestId: string;
+    body: ChatCompletionRequest;
+    startedAt: number;
+    status: 'success' | 'error';
+    statusCode: number;
+    cacheStatus: 'hit' | 'miss' | 'error';
+    provider: string;
+    model: string;
+    usage?: TokenUsage;
+    costSaved?: number;
+    fallbackCount?: number;
+    failedProviders?: string[];
+    error?: string;
+}) {
+    const timestamp = new Date().toISOString();
+
+    return {
+        id: crypto.randomUUID(),
+        timestamp,
+        date: timestamp.slice(0, 10),
+        request_id: requestId,
+        route: '/v1/chat/completions',
+        status,
+        status_code: statusCode,
+        cache_status: cacheStatus,
+        stream: body.stream === true,
+        provider,
+        model,
+        requested_model: body.model,
+        input: usage?.input || 0,
+        output: usage?.output || 0,
+        total: usage?.total || 0,
+        cost: status === 'success' && cacheStatus === 'miss' ? usage?.cost || 0 : 0,
+        cost_saved: costSaved,
+        latency_ms: Math.max(Date.now() - startedAt, 0),
+        fallback_count: fallbackCount,
+        failed_providers: failedProviders,
+        error,
+    };
 }

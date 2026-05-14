@@ -1,5 +1,8 @@
 import { redis } from './cache';
-import { TokenUsage } from '../types';
+import { RequestMetricEvent, TokenUsage } from '../types';
+
+const requestLogKey = 'metrics:requests';
+const requestLogMaxLength = 1000;
 
 //records the token usage
 
@@ -31,6 +34,15 @@ export function recordCacheHit(usage: TokenUsage) {
 
     pipeline.hincrbyfloat(key, 'cost_saved_usd', usage.cost); // SAVED cost
     pipeline.exec().catch(err => console.error('Cache metrics write failed:', err));
+}
+
+export function recordRequestEvent(event: RequestMetricEvent) {
+    redis
+        .pipeline()
+        .lpush(requestLogKey, JSON.stringify(event))
+        .ltrim(requestLogKey, 0, requestLogMaxLength - 1)
+        .exec()
+        .catch(err => console.error('Request metrics write failed:', err));
 }
 
 function getDate(): string {

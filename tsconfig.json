@@ -16,8 +16,7 @@
     "resolveJsonModule": true /* Allow importing .json files */
   },
   "include": [
-    "src/**/*",
-    "test/test-redis-search.ts"
+    "src/**/*"
   ],
   "exclude": [
     "node_modules",

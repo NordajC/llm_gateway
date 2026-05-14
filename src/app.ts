@@ -4,6 +4,7 @@ import { env } from './config/env';
 import { initRedis, closeRedis, initCache } from './lib/cache'; // <--- 1. Import the cache logic
 import chatController from './controllers/chat';
 import metricsController from './controllers/metrics';
+import observabilityController from './controllers/observability';
 
 
 const app = Fastify({
@@ -20,6 +21,7 @@ const app = Fastify({
 app.register(cors, { origin: '*' });
 app.register(chatController);
 app.register(metricsController);
+app.register(observabilityController);
 
 app.get('/health', async (request, reply) => {
   return {

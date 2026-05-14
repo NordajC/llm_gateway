@@ -1,11 +1,11 @@
-version: '3.8'
-
 services:
   # The Core API Gateway
   gateway:
     build: .
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
       - REDIS_URL=redis://redis-stack:6379
       - NODE_ENV=development
@@ -31,7 +31,7 @@ services:
     working_dir: /app
     command: "node mock-server.js"
     volumes:
-      - ./scripts/mock-server.js:/app/mock-server.js
+      - ./scripts/mock-server.js/mock-server.js:/app/mock-server.js:ro
     ports:
       - "4000:4000"
 

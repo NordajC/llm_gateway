@@ -10,6 +10,7 @@ type OpenRouterTxParams = OpenAI.Chat.Completions.ChatCompletionCreateParams & {
 }
 
 export class OpenRouterAdapter implements LLMProvider {
+    providerName = 'openrouter';
     private client: OpenAI;
     private breaker: any;
 
@@ -28,7 +29,7 @@ export class OpenRouterAdapter implements LLMProvider {
     private async _internalComplete(params: ChatCompletionRequest): Promise<ChatCompletionResponse | AsyncIterable<ChatCompletionResponse>> {
 
         const requestParams: OpenRouterTxParams = {
-            model: params.model || "openai/gpt-oss-20b:free",
+            model: params.model || "nvidia/nemotron-nano-12b-v2-vl:free",
             messages: params.messages,
             stream: params.stream || false,
             usage: { include: true } // Now this is "legal" in our specific type

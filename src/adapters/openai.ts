@@ -5,6 +5,7 @@ import { createCircuit } from "../lib/circuit";
 import { calculateCosts } from "../lib/pricing";
 
 export class OpenAIAdapter implements LLMProvider {
+    providerName = 'openai';
     private client: OpenAI;
     private breaker: any;
 
